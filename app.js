@@ -12,6 +12,36 @@
     "Life Quest is the simulation capstone where students manage real tradeoffs for 12 months and learn by doing.",
   ];
 
+  const playStyles = [
+    {
+      id: "safe",
+      title: "Safe Builder",
+      summary: "Prioritize emergency reserves, debt control, and steady growth.",
+      wantsShare: 0.24,
+      savingsShare: 0.58,
+      investingShare: 0.42,
+      recommendation: "Best for players who want stronger cash protection and fewer crisis months.",
+    },
+    {
+      id: "balanced",
+      title: "Balanced Planner",
+      summary: "Split the month between lifestyle flexibility, savings, and investing.",
+      wantsShare: 0.32,
+      savingsShare: 0.5,
+      investingShare: 0.5,
+      recommendation: "Best for players who want stability without ignoring long-term growth.",
+    },
+    {
+      id: "aggressive",
+      title: "Aggressive Growth",
+      summary: "Accept more short-term risk to push harder on investing.",
+      wantsShare: 0.28,
+      savingsShare: 0.34,
+      investingShare: 0.66,
+      recommendation: "Best for players who can handle tighter cash cushions and more volatility.",
+    },
+  ];
+
   const profiles = [
     {
       name: "Maya Thompson",
@@ -21,6 +51,12 @@
       monthlyIncome: 3200,
       startingSavings: 900,
       fixedExpenses: 1820,
+      region: "Sunbelt metro",
+      dependents: 1,
+      roommates: 1,
+      transport: "Used car",
+      sideHustle: "Weekend childcare",
+      studentLoanPayment: 120,
       goal: { type: "savings", target: 3500, text: "Build a $3,500 emergency fund." },
     },
     {
@@ -31,6 +67,12 @@
       monthlyIncome: 4100,
       startingSavings: 1200,
       fixedExpenses: 2160,
+      region: "Fast-growth desert city",
+      dependents: 0,
+      roommates: 0,
+      transport: "Financed sedan",
+      sideHustle: "PC repair gigs",
+      studentLoanPayment: 210,
       goal: { type: "investments", target: 6000, text: "Grow investments to $6,000." },
     },
     {
@@ -41,6 +83,12 @@
       monthlyIncome: 3650,
       startingSavings: 700,
       fixedExpenses: 2010,
+      region: "Southeast banking corridor",
+      dependents: 0,
+      roommates: 1,
+      transport: "Rideshare + rail",
+      sideHustle: "Freelance branding",
+      studentLoanPayment: 180,
       goal: { type: "netWorth", target: 8500, text: "Reach an $8,500 net worth." },
     },
     {
@@ -51,6 +99,12 @@
       monthlyIncome: 4450,
       startingSavings: 1500,
       fixedExpenses: 2420,
+      region: "Legacy manufacturing market",
+      dependents: 1,
+      roommates: 0,
+      transport: "Truck payment",
+      sideHustle: "Weekend detailing",
+      studentLoanPayment: 90,
       goal: { type: "credit", target: 740, text: "Raise credit score to 740." },
     },
     {
@@ -61,6 +115,12 @@
       monthlyIncome: 3380,
       startingSavings: 500,
       fixedExpenses: 1900,
+      region: "High-cost northeast corridor",
+      dependents: 0,
+      roommates: 2,
+      transport: "PATH + subway",
+      sideHustle: "Online resale shop",
+      studentLoanPayment: 160,
       goal: { type: "savings", target: 4200, text: "Save enough to cover 3 months of needs." },
     },
     {
@@ -71,6 +131,12 @@
       monthlyIncome: 4720,
       startingSavings: 1800,
       fixedExpenses: 2490,
+      region: "Energy corridor metro",
+      dependents: 0,
+      roommates: 0,
+      transport: "Commuter SUV",
+      sideHustle: "Tax prep Saturdays",
+      studentLoanPayment: 240,
       goal: { type: "netWorth", target: 11000, text: "Finish with an $11,000 net worth." },
     },
   ];
@@ -547,6 +613,9 @@
     authMode: "signin",
     account: null,
     game: null,
+    selectedPlayStyle: "balanced",
+    expandedNeeds: false,
+    previewBudget: null,
     budgetDraft: { wants: 0, savings: 0, investing: 0 },
     activeBudgetSlider: null,
     investDraft: {},
@@ -592,6 +661,19 @@
 
   function randomFrom(list) {
     return list[Math.floor(Math.random() * list.length)];
+  }
+
+  function getPlayStyle(id) {
+    return playStyles.find((style) => style.id === id) || playStyles[1];
+  }
+
+  function sumValues(values) {
+    return Object.values(values || {}).reduce((sum, value) => sum + Number(value || 0), 0);
+  }
+
+  function signedCurrency(value) {
+    const numeric = Number(value || 0);
+    return `${numeric >= 0 ? "+" : "-"}${currency(Math.abs(numeric))}`;
   }
 
   function normalizeEmail(value) {
@@ -704,6 +786,45 @@
     };
   }
 
+  function describeImpact(impact) {
+    if (!impact) return ["No immediate change."];
+    const notes = [];
+    if (impact.cash) notes.push(`${impact.cash > 0 ? "Cash rises" : "Cash falls"} ${currency(Math.abs(impact.cash))}`);
+    if (impact.income) notes.push(`${impact.income > 0 ? "Monthly income rises" : "Monthly income drops"} ${currency(Math.abs(impact.income))}`);
+    if (impact.recurringExpense) notes.push(`${impact.recurringExpense > 0 ? "Future bills rise" : "Future bills fall"} ${currency(Math.abs(impact.recurringExpense))}`);
+    if (impact.credit) notes.push(`${impact.credit > 0 ? "Credit improves" : "Credit weakens"} ${Math.abs(impact.credit)} pts`);
+    if (impact.balance) notes.push(`${impact.balance > 0 ? "Stress eases" : "Stress rises"} ${Math.abs(impact.balance)} pts`);
+    if (impact.bonusInvest) notes.push(`Extra investing power ${currency(impact.bonusInvest)}`);
+    if (impact.score) notes.push(`${impact.score > 0 ? "Confidence boost" : "Decision penalty"} ${Math.abs(impact.score)} pts`);
+    return notes;
+  }
+
+  function buildBudgetPreview(game, values) {
+    const endingCash = game.cash + currentIncome(game) - currentNeeds(game) - values.wants - values.investing;
+    const emergencyMonths = currentNeeds(game) ? (endingCash / currentNeeds(game)) : 0;
+    return {
+      endingCash,
+      emergencyMonths,
+      stress: endingCash < currentNeeds(game) ? "Tight" : endingCash < currentNeeds(game) * 2 ? "Watchful" : "Stable",
+    };
+  }
+
+  function buildAftermath(game, summary) {
+    if (summary.statement.endingCash < currentNeeds(game) * 0.5) {
+      return "Aftermath: bills are paid, but the runway is thin. One bad surprise next month could force expensive borrowing.";
+    }
+    if (game.loans.length >= 3) {
+      return "Aftermath: debt pressure is stacking. Too many recurring payments are starting to trap future choices.";
+    }
+    if (summary.statement.savings < currentNeeds(game) * 0.15) {
+      return "Aftermath: the month stayed afloat, but your safety cushion is light. That makes the next tradeoff more dangerous.";
+    }
+    if (summary.investmentGainLoss > 0 && summary.statement.endingCash > currentNeeds(game)) {
+      return "Aftermath: cash stayed healthy and the market helped. This is what a resilient month looks like.";
+    }
+    return "Aftermath: the month closed without a crisis. Keep stacking good decisions before life gets noisy again.";
+  }
+
   function maybeOpportunity(month) {
     if (month % 3 === 0 || Math.random() > 0.62) {
       return deepClone(randomFrom(opportunities));
@@ -718,9 +839,25 @@
     return null;
   }
 
+  function startMonthLedger(game) {
+    game.monthLedger = {
+      startedWith: game.cash + game.investmentsTotal,
+      startingCash: game.cash,
+      startingInvestments: game.investmentsTotal,
+      earned: 0,
+      spent: 0,
+      invested: 0,
+      marketGainLoss: 0,
+      byAsset: {},
+      miniMoments: [],
+      aftermath: "",
+    };
+  }
+
   function createGame() {
     const profile = deepClone(randomFrom(profiles));
     let academyBonus = 0;
+    const playStyle = getPlayStyle(appState.selectedPlayStyle);
 
     if (appState.account && appState.account.wallet > 0) {
       academyBonus = appState.account.wallet;
@@ -735,6 +872,7 @@
       month: 1,
       stage: "event",
       profile,
+      playStyle: playStyle.id,
       market: deepClone(randomFrom(marketCycles)),
       cash: profile.startingSavings + academyBonus,
       academyBonus,
@@ -751,6 +889,12 @@
       wantsSpend: 0,
       recurringIncomeDelta: 0,
       recurringExpenseDelta: 0,
+      positiveCashFlowStreak: 0,
+      unlocks: {
+        highYieldSavings: false,
+        betterLoanTerms: false,
+      },
+      monthlyYieldBonus: 0,
       event: deepClone(randomFrom(events)),
       eventResolved: false,
       history: [],
@@ -762,11 +906,29 @@
       bonusInvestPool: 0,
       score: 0,
       gameOver: false,
+      lastInvestmentContribution: 0,
+      lastInvestmentChange: 0,
+      lastInvestmentValueBeforeReturns: 0,
       monthlySummary: null,
       finalReport: null,
     };
 
+    if (profile.studentLoanPayment > 0) {
+      game.loans.push({
+        title: "Student Loan",
+        amount: profile.studentLoanPayment * 24,
+        payment: profile.studentLoanPayment,
+        credit: 0,
+        type: "student",
+      });
+    }
+
+    if (profile.sideHustle) {
+      game.recurringIncomeDelta += Math.round(profile.monthlyIncome * 0.06);
+    }
+
     initializeDrafts(game);
+    startMonthLedger(game);
     return game;
   }
 
@@ -804,9 +966,10 @@
 
   function refreshBudgetDraft(game) {
     const available = getDiscretionary(game);
-    const wants = Math.round(available * 0.35);
+    const style = getPlayStyle(game.playStyle);
+    const wants = Math.round(available * style.wantsShare);
     const futurePool = Math.max(0, available - wants);
-    const savings = Math.round(futurePool * 0.6);
+    const savings = Math.round(futurePool * style.savingsShare);
     const investing = Math.max(0, futurePool - savings);
     appState.budgetDraft = { wants, savings, investing };
   }
@@ -1061,6 +1224,12 @@
     if (impact.bonusInvest) {
       game.bonusInvestPool += impact.bonusInvest;
     }
+    if (game.monthLedger) {
+      if (impact.cash > 0) game.monthLedger.earned += impact.cash;
+      if (impact.cash < 0) game.monthLedger.spent += Math.abs(impact.cash);
+      if (impact.income) game.monthLedger.miniMoments.push(`Income track changed ${signedCurrency(impact.income)} a month.`);
+      if (impact.recurringExpense) game.monthLedger.miniMoments.push(`Bills shifted ${signedCurrency(impact.recurringExpense)} a month.`);
+    }
   }
 
   function handleEventChoice() {
@@ -1070,6 +1239,10 @@
     applyImpact(game, choice.impact);
     game.eventResolved = true;
     game.stage = "budget";
+    game.score += 6;
+    if (game.monthLedger) {
+      game.monthLedger.miniMoments.push("Decision locked. Phase reward +6 score.");
+    }
     refreshBudgetDraft(game);
     toast(choice.label);
     saveProgress();
@@ -1079,10 +1252,19 @@
   function attemptLoan() {
     const game = appState.game;
     if (!game) return;
-    const selected = { title: "Credit Union Bridge Loan", amount: 600, payment: 70, credit: -4 };
+    const betterTerms = game.unlocks && game.unlocks.betterLoanTerms;
+    const selected = betterTerms
+      ? { title: "Credit Union Bridge Loan", amount: 600, payment: 50, credit: -2 }
+      : { title: "Credit Union Bridge Loan", amount: 600, payment: 70, credit: -4 };
     game.cash += selected.amount;
     game.creditScore = clamp(game.creditScore + selected.credit, 300, 850);
     game.loans.push(selected);
+    if (game.monthLedger) {
+      game.monthLedger.earned += selected.amount;
+      game.monthLedger.miniMoments.push(betterTerms
+        ? "A credit quiz unlock improved this month's emergency loan terms."
+        : "A bridge loan filled the cash gap, but future monthly pressure increased.");
+    }
     refreshBudgetDraft(game);
     toast(`${selected.title} secured: ${currency(selected.amount)}`);
     saveProgress();
@@ -1099,6 +1281,13 @@
     game.totalInvested += values.investing;
     game.totalNeeds += currentNeeds(game);
     game.wantsSpend += values.wants;
+    if (game.monthLedger) {
+      game.monthLedger.earned += currentIncome(game);
+      game.monthLedger.spent += currentNeeds(game) + values.wants;
+      game.monthLedger.invested += values.investing;
+      game.monthLedger.miniMoments.push(`Paycheck arrived ${currency(currentIncome(game))}. Bills auto-paid ${currency(currentNeeds(game))}.`);
+      game.monthLedger.miniMoments.push(`You routed ${currency(values.savings)} to safety and ${currency(values.investing)} to growth.`);
+    }
     game.pendingInvestAmount = values.investing + game.bonusInvestPool;
     seedInvestmentDraft(game.pendingInvestAmount);
     game.bonusInvestPool = 0;
@@ -1112,6 +1301,10 @@
     }
 
     game.stage = "invest";
+    game.score += 8;
+    if (game.monthLedger) {
+      game.monthLedger.miniMoments.push("Budget committed. Phase reward +8 score.");
+    }
     saveProgress();
     render();
   }
@@ -1131,6 +1324,9 @@
       return;
     }
 
+    game.lastInvestmentContribution = values.allocated;
+    game.lastInvestmentValueBeforeReturns = Object.values(game.portfolio).reduce((sum, value) => sum + value, 0) + values.allocated;
+    game.lastInvestmentChange = 0;
     investmentOptions.forEach((option) => {
       game.portfolio[option.id] += values.allocations[option.id];
     });
@@ -1139,6 +1335,10 @@
     resolveOpportunity(game);
     applyMonthlyReturns(game);
     game.stage = game.challenge && !game.challengeDone ? "challenge" : "review";
+    game.score += 10;
+    if (game.monthLedger) {
+      game.monthLedger.miniMoments.push("Investment plan executed. Phase reward +10 score.");
+    }
     buildMonthlySummary(game);
     saveProgress();
     render();
@@ -1165,6 +1365,8 @@
 
   function applyMonthlyReturns(game) {
     const cycle = game.market;
+    const beforeReturns = Object.values(game.portfolio).reduce((sum, value) => sum + value, 0);
+    const assetPerformance = {};
     investmentOptions.forEach((option) => {
       const held = game.portfolio[option.id];
       if (!held) return;
@@ -1173,11 +1375,24 @@
         option.risk === "medium" ? (Math.random() * 0.08 - 0.02) :
         (Math.random() * 0.03 - 0.005);
       const monthlyReturn = option.expected + cycle.modifier + riskAdjustment;
-      game.portfolio[option.id] = Math.max(0, held * (1 + monthlyReturn));
+      const nextValue = Math.max(0, held * (1 + monthlyReturn));
+      game.portfolio[option.id] = nextValue;
+      assetPerformance[option.id] = nextValue - held;
     });
 
     game.investmentsTotal = Object.values(game.portfolio).reduce((sum, value) => sum + value, 0);
     resolveActiveOpportunities(game);
+    game.lastInvestmentChange = game.investmentsTotal - beforeReturns;
+    if (game.monthLedger) {
+      game.monthLedger.marketGainLoss = game.lastInvestmentChange;
+      game.monthLedger.byAsset = assetPerformance;
+      if (game.unlocks.highYieldSavings && game.cash > 0) {
+        const yieldGain = Math.round(game.cash * 0.006);
+        game.cash += yieldGain;
+        game.monthLedger.earned += yieldGain;
+        game.monthLedger.miniMoments.push(`High-yield savings perk added ${currency(yieldGain)} to cash.`);
+      }
+    }
   }
 
   function resolveActiveOpportunities(game) {
@@ -1234,14 +1449,41 @@
 
   function buildMonthlySummary(game) {
     const netWorth = game.cash + game.investmentsTotal;
+    const ledger = game.monthLedger || {
+      startedWith: netWorth,
+      earned: 0,
+      spent: 0,
+      invested: 0,
+      marketGainLoss: 0,
+      byAsset: {},
+      miniMoments: [],
+      aftermath: "",
+    };
+    const statement = {
+      startedWith: ledger.startedWith,
+      earned: ledger.earned,
+      spent: ledger.spent,
+      invested: ledger.invested || game.lastInvestmentContribution || 0,
+      marketGainLoss: ledger.marketGainLoss || game.lastInvestmentChange || 0,
+      endingCash: game.cash,
+      endingNetWorth: netWorth,
+      savings: appState.budgetDraft.savings || 0,
+    };
     game.monthlySummary = {
       month: game.month,
       netWorth,
       cash: game.cash,
       investments: game.investmentsTotal,
+      investedThisMonth: game.lastInvestmentContribution || 0,
+      investmentGainLoss: game.lastInvestmentChange || 0,
+      investmentBase: game.lastInvestmentValueBeforeReturns || game.investmentsTotal,
+      assetPerformance: deepClone(ledger.byAsset || {}),
+      statement,
+      miniMoments: deepClone(ledger.miniMoments || []),
       creditScore: game.creditScore,
       market: game.market.name,
     };
+    game.monthlySummary.aftermath = buildAftermath(game, game.monthlySummary);
   }
 
   function continueMonth() {
@@ -1250,6 +1492,14 @@
 
     game.history.push(deepClone(game.monthlySummary));
     game.score += calculateMonthlyScore(game);
+    if (game.monthlySummary.cash >= currentNeeds(game)) {
+      game.positiveCashFlowStreak += 1;
+    } else {
+      game.positiveCashFlowStreak = 0;
+    }
+    if (game.positiveCashFlowStreak >= 3) {
+      game.unlocks.highYieldSavings = true;
+    }
 
     if (game.month >= 12) {
       finishGame(game);
@@ -1268,6 +1518,7 @@
     game.challengeDone = false;
     game.monthlySummary = null;
     initializeDrafts(game);
+    startMonthLedger(game);
     saveProgress();
     render();
   }
@@ -1430,6 +1681,14 @@
       if (appState.game && !appState.game.gameOver) {
         appState.game.cash += cash;
         appState.game.score += points;
+        if (appState.game.monthLedger) {
+          appState.game.monthLedger.earned += cash;
+          appState.game.monthLedger.miniMoments.push(`Quiz rewards landed: ${currency(cash)} and ${points} points.`);
+        }
+        if (quiz.deckId === "credit") {
+          appState.game.unlocks.betterLoanTerms = true;
+          appState.game.monthLedger.miniMoments.push("Credit mastery unlocked better loan terms for this run.");
+        }
         account.save = deepClone(appState.game);
       } else {
         account.wallet = (account.wallet || 0) + cash;
@@ -1496,11 +1755,96 @@
     `;
   }
 
+  function buildMetricChart(points, key, color = "#ff3b30") {
+    const width = 640;
+    const height = 180;
+    const values = points.map((point) => Number(point[key] || 0));
+    const max = Math.max(...values, 1);
+    const min = Math.min(...values, 0);
+    const range = Math.max(max - min, 1);
+    const coords = values.map((value, index) => {
+      const x = (index / Math.max(values.length - 1, 1)) * (width - 40) + 20;
+      const y = height - ((value - min) / range) * (height - 34) - 17;
+      return `${x},${y}`;
+    }).join(" ");
+    return `
+      <svg class="svg-chart" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none">
+        <polyline fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="1" points="20,16 20,164 620,164"></polyline>
+        <polyline fill="none" stroke="${color}" stroke-width="3" points="${coords}"></polyline>
+      </svg>
+    `;
+  }
+
+  function renderPlayStyleSelector() {
+    return `
+      <div class="style-grid">
+        ${playStyles.map((style) => `
+          <button class="style-card ${appState.selectedPlayStyle === style.id ? "is-selected" : ""}" data-action="select-style" data-style="${style.id}">
+            <span class="panel-kicker">${style.title}</span>
+            <strong>${style.summary}</strong>
+            <p>${style.recommendation}</p>
+          </button>
+        `).join("")}
+      </div>
+    `;
+  }
+
+  function renderTimeline(game) {
+    return `
+      <section class="timeline-grid">
+        ${Array.from({ length: 12 }, (_, index) => {
+          const month = index + 1;
+          const isCurrent = month === game.month;
+          const isPast = month < game.month;
+          const hasQuiz = month % 2 === 0;
+          const hasOpportunity = month % 3 === 0;
+          return `
+            <article class="timeline-card ${isCurrent ? "is-current" : ""} ${isPast ? "is-past" : ""}">
+              <span class="panel-kicker">Month ${month}</span>
+              <strong>${month === game.month ? game.stage.toUpperCase() : month < game.month ? "Closed" : "Upcoming"}</strong>
+              <div class="timeline-notes">
+                <span>Rent due</span>
+                ${game.loans.length ? "<span>Debt payment</span>" : ""}
+                ${hasQuiz ? "<span>Quiz check</span>" : ""}
+                ${hasOpportunity ? "<span>Opportunity</span>" : "<span>Event risk</span>"}
+              </div>
+            </article>
+          `;
+        }).join("")}
+      </section>
+    `;
+  }
+
+  function renderAssetOutcomeRows(summary) {
+    return investmentOptions.map((option) => {
+      const change = Number(summary.assetPerformance?.[option.id] || 0);
+      return `
+        <div class="table-row">
+          <span>${option.title}</span>
+          <strong class="${change >= 0 ? "is-profit" : "is-loss"}">${signedCurrency(change)}</strong>
+        </div>
+      `;
+    }).join("");
+  }
+
+  function getPeerComparison(game) {
+    const peers = getScores().filter((row) => row.profile === game.profile.name);
+    if (!peers.length) {
+      return "No same-profile runs are on the board yet. Your run is setting the benchmark.";
+    }
+    const avg = peers.reduce((sum, row) => sum + Number(row.netWorth || 0), 0) / peers.length;
+    const delta = Math.round((game.cash + game.investmentsTotal) - avg);
+    return delta >= 0
+      ? `You are ${currency(delta)} ahead of the average ${game.profile.name} run on the board.`
+      : `You are ${currency(Math.abs(delta))} behind the average ${game.profile.name} run on the board.`;
+  }
+
   function renderHome() {
     const hasSave = Boolean(appState.account && appState.account.save);
     const welcome = appState.account ? `Welcome, ${appState.account.firstName}.` : "Welcome to LifeQuest.";
     const wallet = appState.account ? appState.account.wallet || 0 : 0;
     const points = appState.account ? appState.account.academyPoints || 0 : 0;
+    const style = getPlayStyle(appState.selectedPlayStyle);
 
     return `
       <section class="screen">
@@ -1517,6 +1861,10 @@
                 ${hasSave ? '<button class="button-secondary" data-action="continue-game">Resume Saved Run</button>' : ""}
                 <button class="button-secondary" data-action="tab" data-tab="learn">See The Lessons</button>
               </div>
+              <div class="divider"></div>
+              <span class="panel-kicker">Choose Your Strategy Lens</span>
+              ${renderPlayStyleSelector()}
+              <p class="soft-copy">Current recommendation: <strong>${style.title}</strong>. ${style.recommendation}</p>
               ${appState.account ? `
                 <div class="hero-badges">
                   <div class="chip">Academy Wallet ${currency(wallet)}</div>
@@ -1536,9 +1884,10 @@
                 <span class="panel-kicker">Life Quest Loop</span>
                 <div class="table">
                   <div class="table-row"><span>01. Get a Life Profile</span><strong>Career, salary, goal</strong></div>
-                  <div class="table-row"><span>02. Budget The Month</span><strong>Needs, wants, savings, investing</strong></div>
+                  <div class="table-row"><span>02. Budget The Month</span><strong>Fixed bills + adjustable sliders</strong></div>
                   <div class="table-row"><span>03. Handle Life Events</span><strong>Bad luck, windfalls, pressure</strong></div>
-                  <div class="table-row"><span>04. Learn And Earn</span><strong>Quizzes pay points and cash</strong></div>
+                  <div class="table-row"><span>04. Learn And Earn</span><strong>Quizzes unlock perks and cash</strong></div>
+                  <div class="table-row"><span>05. Review The Statement</span><strong>Know what you made or lost</strong></div>
                 </div>
               </article>
             </div>
@@ -1582,9 +1931,19 @@
     const progress = (game.month / 12) * 100;
     const netWorth = game.cash + game.investmentsTotal;
     const summary = game.monthlySummary;
+    const style = getPlayStyle(game.playStyle);
+    const emergencyMonths = needs ? (game.cash / needs) : 0;
 
     return `
       <section class="screen">
+        <section class="phase-banner phase-banner--${game.stage}">
+          <div>
+            <span class="panel-kicker">Year Roadmap</span>
+            <h2 class="panel-title">Month ${game.month} is live under ${game.market.name}</h2>
+          </div>
+          <div class="phase-banner-copy">${style.title} mode active. ${getPeerComparison(game)}</div>
+        </section>
+        ${renderTimeline(game)}
         <section class="metric-strip">
           <article class="metric-card">
             <span class="metric-label">Month</span>
@@ -1628,16 +1987,25 @@
                   <h2 class="profile-name">${game.profile.name}</h2>
                   <div class="profile-meta">${game.profile.age} • ${game.profile.city}<br />${game.profile.career}</div>
                 </div>
-                <div class="chip chip--accent">Goal Locked</div>
+                <div class="chip chip--accent">${style.title}</div>
               </div>
               <div class="goal-box">
                 <strong>Win Condition</strong>
                 <div>${game.profile.goal.text}</div>
               </div>
               <div class="divider"></div>
+              <div class="profile-tags">
+                <span class="chip">Region ${game.profile.region}</span>
+                <span class="chip">Dependents ${game.profile.dependents}</span>
+                <span class="chip">Roommates ${game.profile.roommates}</span>
+                <span class="chip">Transport ${game.profile.transport}</span>
+                <span class="chip">Side Hustle ${game.profile.sideHustle}</span>
+              </div>
+              <div class="divider"></div>
               <div class="table">
                 <div class="table-row"><span>Monthly Income</span><strong>${currency(income)}</strong></div>
                 <div class="table-row"><span>Base Needs</span><strong>${currency(needs)}</strong></div>
+                <div class="table-row"><span>Student Loan Payment</span><strong>${currency(game.profile.studentLoanPayment || 0)}</strong></div>
                 <div class="table-row"><span>Work / Life</span><strong>${game.workLifeBalance}/100</strong></div>
                 <div class="table-row"><span>Active Loans</span><strong>${game.loans.length}</strong></div>
               </div>
@@ -1647,12 +2015,28 @@
               <span class="panel-kicker">Mission Progress</span>
               <div class="progress-bar"><span style="width: ${progress}%"></span></div>
               <p class="metric-note">12 months. One financial story. No autopilot.</p>
+              <div class="meter-stack">
+                <div class="meter-card">
+                  <span>Emergency Shield</span>
+                  <div class="progress-bar"><span style="width: ${clamp(Math.round((emergencyMonths / 3) * 100), 0, 100)}%"></span></div>
+                </div>
+                <div class="meter-card">
+                  <span>Debt Pressure</span>
+                  <div class="progress-bar"><span style="width: ${clamp(game.loans.length * 22, 0, 100)}%"></span></div>
+                </div>
+                <div class="meter-card">
+                  <span>Trust Meter</span>
+                  <div class="progress-bar"><span style="width: ${clamp(Math.round((game.creditScore - 300) / 5.5), 0, 100)}%"></span></div>
+                </div>
+              </div>
               <div class="divider"></div>
               <div class="table">
                 <div class="table-row"><span>Total Saved</span><strong>${currency(game.totalSaved)}</strong></div>
                 <div class="table-row"><span>Total Invested</span><strong>${currency(game.totalInvested)}</strong></div>
                 <div class="table-row"><span>Portfolio Value</span><strong>${currency(game.investmentsTotal)}</strong></div>
                 <div class="table-row"><span>Academy Bonus Used</span><strong>${currency(game.academyBonus || 0)}</strong></div>
+                <div class="table-row"><span>Positive Cash Streak</span><strong>${game.positiveCashFlowStreak}</strong></div>
+                <div class="table-row"><span>Unlocks</span><strong>${Object.values(game.unlocks).filter(Boolean).length}</strong></div>
               </div>
             </article>
 
@@ -1667,6 +2051,7 @@
                         <span class="muted">${entry.market}</span>
                       </div>
                       <div class="soft-copy">Net worth ${currency(entry.netWorth)} • Cash ${currency(entry.cash)}</div>
+                      <div class="soft-copy">Investing ${entry.investmentGainLoss >= 0 ? "up" : "down"} ${currency(Math.abs(entry.investmentGainLoss || 0))}</div>
                     </article>
                   `).join("")
                   : '<div class="empty-state">The first month log appears after your first review.</div>')}
@@ -1689,16 +2074,17 @@
 
     if (game.stage === "event") {
       return `
-        <article class="panel event-card">
+        <article class="panel event-card phase-scene phase-scene--event">
           <span class="panel-kicker">Phase 1 • Life Event</span>
           <h2 class="event-title">${game.event.title}</h2>
           <p class="soft-copy"><strong>What happened:</strong> ${game.event.narrative}</p>
           <p class="soft-copy"><strong>Why it matters:</strong> ${game.event.lesson}</p>
           <div class="choice-list">
             ${game.event.choices.map((choice, index) => `
-              <button class="choice ${appState.selectedEventChoice === index ? "is-selected" : ""}" data-action="select-event-choice" data-index="${index}">
+              <button class="choice choice--decision ${appState.selectedEventChoice === index ? "is-selected" : ""}" data-action="select-event-choice" data-index="${index}">
                 <span class="choice-title">${choice.label}</span>
                 <span class="choice-note">${choice.note}</span>
+                <span class="choice-impact">${describeImpact(choice.impact).join(" • ")}</span>
               </button>
             `).join("")}
           </div>
@@ -1713,14 +2099,18 @@
       const values = normalizeBudgetDraft(game);
       const needsBreakdown = getNeedsBreakdown(game);
       const remainingToAssign = Math.max(0, values.available - (values.wants + values.savings + values.investing));
+      const forecast = buildBudgetPreview(game, values);
       return `
-        <article class="panel">
+        <article class="panel phase-scene phase-scene--budget">
           <span class="panel-kicker">Phase 2 • Monthly Budgeting</span>
           <h2 class="panel-title">Pay The Fixed Bills, Then Direct The Rest</h2>
           <p class="soft-copy">Rent and core needs are locked first. After that, use the sliders to decide how much goes to lifestyle, liquid savings, and investing. The adjustable total cannot exceed your monthly cash balance.</p>
           <div class="grid-2" style="margin-top: 18px;">
             <div class="panel" style="padding: 18px;">
-              <span class="panel-kicker">Locked Monthly Costs</span>
+              <div class="budget-control-head">
+                <span class="panel-kicker">Locked Monthly Costs</span>
+                <button class="button-secondary" data-action="toggle-needs">${appState.expandedNeeds ? "Hide Details" : "Expand Needs"}</button>
+              </div>
               <div class="fixed-cost-grid">
                 <article class="fixed-cost-card">
                   <span class="label">Rent</span>
@@ -1747,6 +2137,17 @@
                   <strong>${currency(Math.abs(needsBreakdown.recurringDelta))}</strong>
                 </article>
               </div>
+              ${appState.expandedNeeds ? `
+                <div class="expanded-needs">
+                  <div class="table">
+                    <div class="table-row"><span>Rent / Housing</span><strong>${currency(needsBreakdown.rent)}</strong></div>
+                    <div class="table-row"><span>Groceries</span><strong>${currency(needsBreakdown.groceries)}</strong></div>
+                    <div class="table-row"><span>Transport</span><strong>${currency(needsBreakdown.transport)}</strong></div>
+                    <div class="table-row"><span>Utilities</span><strong>${currency(needsBreakdown.utilities)}</strong></div>
+                    <div class="table-row"><span>Insurance + Basics</span><strong>${currency(needsBreakdown.insurance)}</strong></div>
+                  </div>
+                </div>
+              ` : ""}
               <div class="divider"></div>
               <span class="panel-kicker">Adjustable Cash Plan</span>
               <div class="budget-grid">
@@ -1784,6 +2185,11 @@
                 <p class="soft-copy" id="budget-tactical-copy">${values.savings >= income * 0.15
                   ? "Healthy month. You are protecting liquidity while still keeping room for growth."
                   : "Your savings side is light. That means this plan is faster but more fragile."}</p>
+                <div class="table">
+                  <div class="table-row"><span>What-If Ending Cash</span><strong>${currency(forecast.endingCash)}</strong></div>
+                  <div class="table-row"><span>Emergency Coverage</span><strong>${forecast.emergencyMonths.toFixed(1)} months</strong></div>
+                  <div class="table-row"><span>Stress Outlook</span><strong>${forecast.stress}</strong></div>
+                </div>
               </div>
             </div>
           </div>
@@ -1798,7 +2204,7 @@
     if (game.stage === "invest") {
       const values = normalizeInvestmentDraft(game.pendingInvestAmount || 0);
       return `
-        <article class="panel">
+        <article class="panel phase-scene phase-scene--invest">
           <span class="panel-kicker">Phase 3 • Investment Hub</span>
           <h2 class="panel-title">Choose Where This Month's Investment Dollars Go</h2>
           <p class="soft-copy">Your budget already carved out the investing amount. Now assign every dollar across safer options and higher-upside assets before the month closes.</p>
@@ -1818,7 +2224,7 @@
           </div>
           <div class="investment-grid" style="margin-top: 18px;">
             ${investmentOptions.map((option) => `
-              <article class="investment-card ${option.risk === "high" ? "is-hot" : ""}">
+              <article class="investment-card asset-card asset-card--${option.id} ${option.risk === "high" ? "is-hot" : ""}">
                 <div class="risk-tag ${option.risk}">${option.risk} risk</div>
                 <strong>${option.title}</strong>
                 <p>${option.blurb}</p>
@@ -1883,15 +2289,44 @@
     }
 
     return `
-      <article class="panel">
+      <article class="panel phase-scene phase-scene--review">
         <span class="panel-kicker">Phase 5 • Monthly Review</span>
-        <h2 class="panel-title">Month ${summary ? summary.month : game.month} Locked</h2>
+        <h2 class="panel-title">Month ${summary ? summary.month : game.month} Statement Locked</h2>
+        <div class="grid-3" style="margin-top: 18px;">
+          <article class="metric-card">
+            <span class="metric-label">Started With</span>
+            <div class="metric-value">${currency(summary.statement.startedWith)}</div>
+          </article>
+          <article class="metric-card">
+            <span class="metric-label">Earned</span>
+            <div class="metric-value is-profit">${currency(summary.statement.earned)}</div>
+          </article>
+          <article class="metric-card">
+            <span class="metric-label">Spent</span>
+            <div class="metric-value is-loss">${currency(summary.statement.spent)}</div>
+          </article>
+          <article class="metric-card">
+            <span class="metric-label">Invested</span>
+            <div class="metric-value">${currency(summary.statement.invested)}</div>
+          </article>
+          <article class="metric-card">
+            <span class="metric-label">Market Move</span>
+            <div class="metric-value ${summary.statement.marketGainLoss >= 0 ? "is-profit" : "is-loss"}">${signedCurrency(summary.statement.marketGainLoss)}</div>
+          </article>
+          <article class="metric-card">
+            <span class="metric-label">Ending Net Worth</span>
+            <div class="metric-value">${currency(summary.statement.endingNetWorth)}</div>
+          </article>
+        </div>
         <div class="grid-2" style="margin-top: 18px;">
           <article class="panel" style="padding: 18px;">
-            <span class="panel-kicker">Financial Outcome</span>
+            <span class="panel-kicker">Month-End Statement</span>
             <div class="table">
-              <div class="table-row"><span>Cash</span><strong>${currency(summary.cash)}</strong></div>
+              <div class="table-row"><span>Ending Cash</span><strong>${currency(summary.cash)}</strong></div>
               <div class="table-row"><span>Investments</span><strong>${currency(summary.investments)}</strong></div>
+              <div class="table-row"><span>Monthly Savings</span><strong>${currency(summary.statement.savings || 0)}</strong></div>
+              <div class="table-row"><span>Invested This Month</span><strong>${currency(summary.investedThisMonth || 0)}</strong></div>
+              <div class="table-row"><span>Monthly Investment Result</span><strong class="${summary.investmentGainLoss >= 0 ? "is-profit" : "is-loss"}">${signedCurrency(summary.investmentGainLoss || 0)}</strong></div>
               <div class="table-row"><span>Net Worth</span><strong>${currency(summary.netWorth)}</strong></div>
               <div class="table-row"><span>Credit Score</span><strong>${summary.creditScore}</strong></div>
             </div>
@@ -1901,7 +2336,24 @@
             <p class="soft-copy">${summary.cash > needs
               ? "You preserved real breathing room this month. Cash flexibility is one of the most underrated wealth tools."
               : "Cash is tight. The lesson now is not sophistication. It is resilience."}</p>
+            <p class="soft-copy"><strong>Investment tape:</strong> You put ${currency(summary.investedThisMonth || 0)} to work and ${summary.investmentGainLoss >= 0 ? "made" : "lost"} ${currency(Math.abs(summary.investmentGainLoss || 0))} this month.</p>
+            <p class="soft-copy"><strong>Aftermath:</strong> ${summary.aftermath}</p>
             <p class="soft-copy"><strong>Market tape:</strong> ${summary.market}</p>
+            <p class="soft-copy"><strong>Peer line:</strong> ${getPeerComparison(game)}</p>
+          </article>
+        </div>
+        <div class="grid-2" style="margin-top: 18px;">
+          <article class="panel" style="padding: 18px;">
+            <span class="panel-kicker">Asset Outcomes</span>
+            <div class="table">
+              ${renderAssetOutcomeRows(summary)}
+            </div>
+          </article>
+          <article class="panel" style="padding: 18px;">
+            <span class="panel-kicker">Mini Moments</span>
+            <div class="history-list">
+              ${(summary.miniMoments || []).slice(-4).map((item) => `<article class="log-card">${item}</article>`).join("") || '<div class="empty-state">No mini moments logged this month.</div>'}
+            </div>
           </article>
         </div>
         <div class="hero-actions" style="margin-top: 18px;">
@@ -1997,16 +2449,36 @@
       : [];
 
     const chart = points.length ? buildChart(points) : "";
+    const cashChart = points.length ? buildMetricChart(points, "cash", "#ffb3ae") : "";
+    const savingsSpendPoints = points.map((point) => ({
+      netWorth: (point.statement?.savings || 0) - (point.statement?.spent || 0) / 4,
+    }));
+    const savingsChart = savingsSpendPoints.length ? buildMetricChart(savingsSpendPoints, "netWorth", "#c7ffd0") : "";
     const goalProgress = game ? Math.round(goalProgressRatio(game) * 100) : 0;
     const completed = Object.keys(appState.account.completedQuizzes || {}).length;
+    const portfolioMix = game ? investmentOptions.map((option) => ({
+      title: option.title,
+      value: game.portfolio[option.id] || 0,
+    })) : [];
+    const totalPortfolio = portfolioMix.reduce((sum, item) => sum + item.value, 0);
 
     return `
       <section class="screen">
-        <section class="stats-grid">
+        <section class="stats-grid stats-grid--expanded">
           <article class="panel">
             <span class="panel-kicker">Net Worth Trajectory</span>
             ${points.length ? chart : '<div class="empty-state">Start or resume a run to generate your month-by-month chart.</div>'}
             <div class="chart-caption">Every month captures your cash, invested assets, and market environment.</div>
+          </article>
+          <article class="panel">
+            <span class="panel-kicker">Cash Over Time</span>
+            ${points.length ? cashChart : '<div class="empty-state">Cash chart appears after your first monthly review.</div>'}
+            <div class="chart-caption">Emergency liquidity is the first line of defense.</div>
+          </article>
+          <article class="panel">
+            <span class="panel-kicker">Savings Vs Spending</span>
+            ${points.length ? savingsChart : '<div class="empty-state">Savings and spending chart appears after your first monthly review.</div>'}
+            <div class="chart-caption">This line rises when monthly discipline beats monthly drag.</div>
           </article>
           <article class="panel">
             <span class="panel-kicker">Account Snapshot</span>
@@ -2018,6 +2490,20 @@
               <div class="table-row"><span>Best Score</span><strong>${appState.account.bestScore || 0}</strong></div>
               <div class="table-row"><span>Current Goal Progress</span><strong>${goalProgress}%</strong></div>
             </div>
+          </article>
+          <article class="panel">
+            <span class="panel-kicker">Portfolio Mix</span>
+            ${totalPortfolio ? `
+              <div class="mix-list">
+                ${portfolioMix.map((item, index) => `
+                  <div class="mix-row">
+                    <span>${item.title}</span>
+                    <div class="mix-bar"><span style="width:${Math.round((item.value / totalPortfolio) * 100)}%"></span></div>
+                    <strong>${currency(item.value)}</strong>
+                  </div>
+                `).join("")}
+              </div>
+            ` : '<div class="empty-state">Allocate investment dollars to build a portfolio mix.</div>'}
           </article>
         </section>
       </section>
@@ -2039,6 +2525,7 @@
                   <span class="chip">Reward ${currency(module.rewardCash)}</span>
                   <span class="chip chip--accent">${module.rewardPoints} pts</span>
                 </div>
+                ${module.id === "credit" ? '<div class="choice-note">Run bonus: a strong credit quiz unlocks better emergency loan terms in active games.</div>' : ""}
                 ${completion ? `<div class="choice-note">Best result: ${currency(completion.bestCash)} and ${completion.bestPoints} points.</div>` : ""}
                 <button class="button-secondary" data-action="open-quiz" data-kind="learn" data-id="${module.id}">Launch Quiz</button>
               </article>
@@ -2194,7 +2681,7 @@
     const welcome = appState.account ? `Welcome, ${appState.account.firstName}` : "Account Not Signed In";
 
     return `
-      <div class="app-shell">
+      <div class="app-shell ${game ? `app-shell--${game.stage}` : "app-shell--home"}">
         <header class="topbar">
           <div class="brand">
             <div class="brand-mark">LQ</div>
@@ -2343,10 +2830,13 @@
   document.addEventListener("click", (event) => {
     const target = event.target.closest("[data-action]");
     if (!target) return;
-    const { action, tab, index, key, id, kind } = target.dataset;
+    const { action, tab, index, key, id, kind, style } = target.dataset;
 
     if (action === "tab") {
       appState.tab = tab;
+      render();
+    } else if (action === "select-style") {
+      appState.selectedPlayStyle = style;
       render();
     } else if (action === "start-new") {
       startNewGame();
@@ -2362,6 +2852,9 @@
       handleSignUp();
     } else if (action === "select-event-choice") {
       appState.selectedEventChoice = Number(index);
+      render();
+    } else if (action === "toggle-needs") {
+      appState.expandedNeeds = !appState.expandedNeeds;
       render();
     } else if (action === "resolve-event") {
       handleEventChoice();

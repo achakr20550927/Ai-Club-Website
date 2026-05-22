@@ -11,6 +11,10 @@
   --accent: #ff3b30;
   --accent-soft: rgba(255, 59, 48, 0.16);
   --accent-glow: rgba(255, 59, 48, 0.35);
+  --blue-core: #4ba3ff;
+  --blue-soft: rgba(75, 163, 255, 0.18);
+  --blue-glow: rgba(75, 163, 255, 0.38);
+  --blue-deep: #07111f;
   --success: #c7ffd0;
   --warning: #ffcc9b;
   --danger: #ff8a8a;
@@ -26,9 +30,9 @@ body {
   margin: 0;
   min-height: 100%;
   background:
-    radial-gradient(circle at top left, rgba(255, 59, 48, 0.16), transparent 28%),
-    radial-gradient(circle at right center, rgba(255, 255, 255, 0.06), transparent 22%),
-    linear-gradient(180deg, #060606 0%, #000000 100%);
+    radial-gradient(circle at top left, rgba(75, 163, 255, 0.22), transparent 26%),
+    radial-gradient(circle at right center, rgba(255, 255, 255, 0.05), transparent 22%),
+    linear-gradient(180deg, #08111d 0%, #010305 48%, #000000 100%);
   color: var(--text);
   font-family: "Space Grotesk", sans-serif;
 }
@@ -116,6 +120,33 @@ input[type="password"] {
 
 .app-shell {
   min-height: 100vh;
+}
+
+.app-shell--event {
+  background:
+    radial-gradient(circle at 84% 8%, rgba(75, 163, 255, 0.26), transparent 24%),
+    radial-gradient(circle at 0% 100%, rgba(10, 28, 54, 0.85), transparent 38%),
+    linear-gradient(180deg, rgba(2, 7, 14, 0.96), rgba(0, 0, 0, 0.98));
+}
+
+.app-shell--budget {
+  background:
+    radial-gradient(circle at 12% 10%, rgba(75, 163, 255, 0.14), transparent 24%),
+    linear-gradient(180deg, rgba(3, 8, 14, 0.95), rgba(0, 0, 0, 0.98));
+}
+
+.app-shell--invest {
+  background:
+    radial-gradient(circle at 82% 12%, rgba(75, 163, 255, 0.18), transparent 26%),
+    radial-gradient(circle at 0% 100%, rgba(137, 255, 233, 0.08), transparent 24%),
+    linear-gradient(180deg, rgba(4, 9, 15, 0.95), rgba(0, 0, 0, 0.98));
+}
+
+.app-shell--review {
+  background:
+    radial-gradient(circle at 50% 0%, rgba(75, 163, 255, 0.16), transparent 24%),
+    radial-gradient(circle at 0% 100%, rgba(255, 204, 155, 0.08), transparent 24%),
+    linear-gradient(180deg, rgba(4, 8, 13, 0.95), rgba(0, 0, 0, 0.98));
 }
 
 .topbar {
@@ -231,9 +262,9 @@ input[type="password"] {
   padding: 38px;
   border: 1px solid var(--line);
   background:
-    radial-gradient(circle at center, rgba(255, 59, 48, 0.14), transparent 24%),
+    radial-gradient(circle at center, rgba(75, 163, 255, 0.18), transparent 24%),
     linear-gradient(180deg, rgba(255, 255, 255, 0.02), rgba(255, 255, 255, 0)),
-    #040404;
+    #04070d;
   min-height: 360px;
 }
 
@@ -247,8 +278,8 @@ input[type="password"] {
 
 .hero::before {
   background:
-    radial-gradient(circle, rgba(255, 59, 48, 0.18) 0 1px, transparent 1px 100%),
-    linear-gradient(transparent 49%, rgba(255, 59, 48, 0.08) 50%, transparent 51%);
+    radial-gradient(circle, rgba(75, 163, 255, 0.18) 0 1px, transparent 1px 100%),
+    linear-gradient(transparent 49%, rgba(75, 163, 255, 0.08) 50%, transparent 51%);
   background-size: 18px 18px, 100% 4px;
   opacity: 0.22;
 }
@@ -319,6 +350,31 @@ input[type="password"] {
   gap: 10px;
   flex-wrap: wrap;
   margin-top: 18px;
+}
+
+.style-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.style-card {
+  padding: 16px;
+  text-align: left;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.style-card p {
+  margin: 8px 0 0;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.style-card.is-selected {
+  border-color: rgba(255, 59, 48, 0.65);
+  background: rgba(255, 59, 48, 0.1);
+  box-shadow: 0 0 0 1px rgba(255, 59, 48, 0.18), 0 16px 44px rgba(255, 59, 48, 0.08);
 }
 
 .button-primary,
@@ -401,6 +457,55 @@ input[type="password"] {
 
 .play-grid {
   grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
+}
+
+.phase-banner {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 18px 22px;
+  border: 1px solid var(--line);
+  background:
+    linear-gradient(90deg, rgba(75, 163, 255, 0.12), rgba(255,255,255,0.01)),
+    rgba(3, 8, 14, 0.88);
+  align-items: center;
+}
+
+.phase-banner-copy {
+  max-width: 520px;
+  color: #d7d7d7;
+  line-height: 1.6;
+}
+
+.timeline-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.timeline-card {
+  padding: 12px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.02);
+  min-height: 132px;
+}
+
+.timeline-card.is-current {
+  border-color: rgba(75, 163, 255, 0.7);
+  background: rgba(75, 163, 255, 0.12);
+  box-shadow: 0 0 0 1px rgba(75, 163, 255, 0.18), 0 0 28px rgba(75, 163, 255, 0.12);
+}
+
+.timeline-card.is-past {
+  opacity: 0.7;
+}
+
+.timeline-notes {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 0.78rem;
 }
 
 .rail {
@@ -505,6 +610,25 @@ input[type="password"] {
   margin-bottom: 8px;
 }
 
+.profile-tags {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.meter-stack {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.meter-card {
+  display: grid;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
 .divider {
   height: 1px;
   background: var(--line);
@@ -541,6 +665,24 @@ input[type="password"] {
   padding: 16px;
   text-align: left;
   background: #080808;
+}
+
+.choice--decision {
+  position: relative;
+  overflow: hidden;
+  transition: transform 180ms ease, border-color 180ms ease, background 180ms ease;
+}
+
+.choice--decision:hover {
+  transform: translateY(-2px);
+}
+
+.choice-impact {
+  display: block;
+  margin-top: 10px;
+  color: #ffd8d5;
+  font-size: 0.8rem;
+  letter-spacing: 0.03em;
 }
 
 .choice.is-selected,
@@ -604,6 +746,18 @@ input[type="password"] {
 .fixed-cost-card--good {
   border-color: rgba(199, 255, 208, 0.4);
   color: var(--success);
+}
+
+.budget-control-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.expanded-needs {
+  margin-top: 16px;
 }
 
 .budget-row {
@@ -690,6 +844,30 @@ input[type="password"] {
   border-color: rgba(255, 59, 48, 0.6);
 }
 
+.asset-card--cash {
+  border-color: rgba(199, 255, 208, 0.3);
+}
+
+.asset-card--bonds {
+  border-color: rgba(180, 224, 255, 0.36);
+}
+
+.asset-card--index {
+  border-color: rgba(255, 255, 255, 0.26);
+}
+
+.asset-card--stocks {
+  border-color: rgba(255, 204, 155, 0.36);
+}
+
+.asset-card--realestate {
+  border-color: rgba(137, 255, 233, 0.34);
+}
+
+.asset-card--crypto {
+  border-color: rgba(255, 59, 48, 0.55);
+}
+
 .risk-tag {
   width: fit-content;
   padding: 6px 9px;
@@ -763,6 +941,72 @@ input[type="password"] {
 
 .stats-grid {
   grid-template-columns: 1.15fr 0.85fr;
+}
+
+.stats-grid--expanded {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.mix-list {
+  display: grid;
+  gap: 12px;
+}
+
+.mix-row {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+}
+
+.mix-bar {
+  height: 12px;
+  border: 1px solid var(--line);
+  background: rgba(255,255,255,0.06);
+}
+
+.mix-bar span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent), #fff);
+}
+
+.phase-scene {
+  position: relative;
+  overflow: hidden;
+}
+
+.phase-scene::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.82;
+}
+
+.phase-scene--event::before {
+  background:
+    radial-gradient(circle at 18% 18%, rgba(75, 163, 255, 0.28), transparent 30%),
+    radial-gradient(circle at 88% 8%, rgba(75, 163, 255, 0.18), transparent 20%),
+    linear-gradient(135deg, rgba(6, 18, 34, 0.84), rgba(0, 0, 0, 0.14) 48%, rgba(4, 10, 18, 0.76));
+}
+
+.phase-scene--budget::before {
+  background:
+    linear-gradient(135deg, rgba(75,163,255,0.08), transparent 50%),
+    radial-gradient(circle at 80% 20%, rgba(75, 163, 255, 0.16), transparent 35%);
+}
+
+.phase-scene--invest::before {
+  background:
+    radial-gradient(circle at 80% 0%, rgba(75,163,255,0.18), transparent 30%),
+    radial-gradient(circle at 10% 100%, rgba(137,255,233,0.12), transparent 34%);
+}
+
+.phase-scene--review::before {
+  background:
+    radial-gradient(circle at 50% 0%, rgba(75,163,255,0.18), transparent 30%),
+    radial-gradient(circle at 0% 100%, rgba(255,255,255,0.08), transparent 34%);
 }
 
 .learn-grid,
@@ -980,6 +1224,14 @@ input[type="password"] {
   color: var(--muted);
 }
 
+.is-profit {
+  color: var(--success);
+}
+
+.is-loss {
+  color: var(--danger);
+}
+
 .right {
   text-align: right;
 }
@@ -994,11 +1246,13 @@ input[type="password"] {
   .play-grid,
   .stats-grid,
   .metric-strip,
+  .style-grid,
   .grid-2,
   .grid-3,
   .fixed-cost-grid,
   .investment-topline,
   .investment-grid,
+  .timeline-grid,
   .allocation-dual,
   .auth-grid,
   .learn-grid,
@@ -1021,6 +1275,17 @@ input[type="password"] {
 
   .tabs {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .phase-banner,
+  .budget-control-head,
+  .profile-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .mix-row {
+    grid-template-columns: 1fr;
   }
 
   .hero {
